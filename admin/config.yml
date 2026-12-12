@@ -1,0 +1,154 @@
+# Админка Sveltia CMS (замена Decap CMS). Открывается по адресу /admin.
+# На сайте вход по токену GitHub («Sign In with Token»), изменения сохраняются
+# в репозиторий, GitHub Actions пересобирает сайт за 2–3 минуты.
+# Локально: npm run dev, затем в Chrome кнопка «Work with Local Repository»
+# и папка проекта — админка пишет прямо в файлы на диске.
+backend:
+  name: github
+  repo: A-Bartenev/saina_portfolio
+  branch: main
+
+# Пустые необязательные поля не записываются в файлы: иначе сборка
+# спотыкается о пустую строку на месте картинки.
+output:
+  omit_empty_optional_fields: true
+
+# Имена загружаемых файлов переводятся в латиницу без пробелов.
+media_libraries:
+  default:
+    config:
+      slugify_filename: true
+
+# site_url и display_url не заданы: ссылка «на сайт» ведёт туда же, где открыта админка.
+media_folder: public/uploads
+public_folder: /uploads
+
+collections:
+  - name: cases
+    label: Работы и разделы
+    label_singular: работу
+    description: >-
+      Любая работа может лежать внутри другой — поле «Находится внутри».
+      Если внутри работы есть другие, она становится разделом. Пустое поле — работа на главной.
+      Порядок среди соседей задаётся полем «Порядок», меньшее число — выше.
+    folder: src/content/cases
+    path: "{{slug}}/index"
+    media_folder: ""
+    public_folder: ""
+    create: true
+    delete: true
+    slug: "{{fields.slug}}"
+    summary: "{{title}} · порядок {{order}}"
+    sortable_fields: [order, title]
+    fields:
+      - { name: title, label: Название, widget: string }
+      - { name: slug, label: "Адрес страницы (латиницей, например lookbook-2025)", widget: string, pattern: ["^[a-z0-9-]+$", "Только маленькие латинские буквы, цифры и дефис"] }
+      - name: parent
+        label: "Находится внутри (пусто — на главной)"
+        widget: relation
+        collection: cases
+        value_field: slug
+        search_fields: [title, slug]
+        display_fields: [title]
+        required: false
+      - { name: order, label: "Порядок среди соседей", widget: number, value_type: int, default: 10 }
+      - { name: featured, label: "Крупная карточка в сетке (2×2)", widget: boolean, default: false }
+      - { name: draft, label: "Черновик (не показывать на сайте)", widget: boolean, default: false }
+      - { name: cover, label: "Обложка (для сетки на главной или в разделе)", widget: image, choose_url: false }
+      - { name: hover, label: Текст при наведении на обложку, widget: string, required: false }
+      - { name: role, label: Роль, widget: string, required: false }
+      - { name: year, label: Год, widget: string, required: false }
+      - { name: per_row, label: "Фото в ряду, не больше (фото идут рядами без обрезки, в ряду подгоняются по высоте)", widget: number, value_type: int, min: 1, max: 8, default: 3 }
+      - name: photos
+        label: "Фото (у раздела можно оставить пустым)"
+        label_singular: фото
+        required: false
+        widget: list
+        summary: "{{fields.caption}}"
+        fields:
+          - { name: image, label: Фото, widget: image, choose_url: false }
+          - { name: caption, label: Подпись при наведении, widget: string, required: false }
+          - { name: wide, label: "Во всю ширину (одно в ряду)", widget: boolean, default: false }
+          - { name: new_row, label: "Начать с него новый ряд", widget: boolean, default: false }
+      - { name: body, label: Описание, widget: markdown, required: false, buttons: [bold, italic, link, bulleted-list], editor_components: [] }
+
+  - name: pages
+    label: Страницы
+    files:
+      - name: about
+        label: Обо мне
+        file: src/content/pages/about/index.md
+        media_folder: ""
+        public_folder: ""
+        fields:
+          - { name: title, label: Заголовок, widget: string }
+          - { name: photo, label: Фото, widget: image, required: false, choose_url: false }
+          - { name: body, label: Текст, widget: markdown, buttons: [bold, italic, link, bulleted-list], editor_components: [] }
+          - name: experience
+            label: Опыт
+            widget: list
+            summary: "{{fields.period}} — {{fields.text}}"
+            fields:
+              - { name: period, label: Период, widget: string }
+              - { name: text, label: Место и должность, widget: string }
+          - { name: skills, label: Что делаю, widget: list, field: { name: skill, label: Пункт, widget: string } }
+
+      - name: services
+        label: Услуги
+        file: src/content/pages/services/index.md
+        fields:
+          - { name: title, label: Заголовок, widget: string }
+          - { name: body, label: Вступление, widget: markdown, required: false, buttons: [bold, italic, link], editor_components: [] }
+          - name: items
+            label: Услуги
+            label_singular: услугу
+            widget: list
+            summary: "{{fields.name}}"
+            fields:
+              - { name: name, label: Название, widget: string }
+              - { name: text, label: Описание, widget: text }
+
+      - name: privacy
+        label: Политика конфиденциальности
+        file: src/content/pages/privacy/index.md
+        fields:
+          - { name: title, label: Заголовок, widget: string }
+          - { name: body, label: Текст, widget: markdown, buttons: [bold, italic, link, heading-two, bulleted-list], editor_components: [] }
+
+      - name: reviews
+        label: Отзывы
+        file: src/content/pages/reviews/index.md
+        fields:
+          - { name: title, label: Заголовок, widget: string }
+          - { name: body, label: Вступление, widget: markdown, required: false, buttons: [bold, italic, link], editor_components: [] }
+          - name: items
+            label: Отзывы
+            label_singular: отзыв
+            widget: list
+            summary: "{{fields.author}}"
+            fields:
+              - { name: text, label: Текст отзыва, widget: text }
+              - { name: author, label: Автор, widget: string }
+              - { name: role, label: "Должность, компания", widget: string, required: false }
+
+  - name: settings
+    label: Настройки сайта
+    files:
+      - name: settings
+        label: Общие настройки и контакты
+        file: src/data/settings.json
+        format: json
+        fields:
+          - { name: name, label: Имя, widget: string }
+          - { name: role, label: Роль (над именем на главной), widget: string }
+          - { name: intro, label: Фраза под именем на главной, widget: string, required: false }
+          - { name: description, label: Описание сайта для поисковиков и соцсетей, widget: text }
+          - { name: contacts_text, label: Текст на странице контактов, widget: string, required: false }
+          - { name: telegram, label: "Telegram (без @)", widget: string, required: false }
+          - { name: email, label: Почта, widget: string, required: false }
+          - { name: phone, label: "Телефон (пусто — не показывать)", widget: string, required: false }
+          - { name: show_services, label: Показывать раздел «Услуги», widget: boolean }
+          - { name: show_reviews, label: Показывать раздел «Отзывы», widget: boolean }
+          - { name: metrika_id, label: "Номер счётчика Яндекс Метрики (только цифры; пусто — счётчика и плашки про cookies нет)", widget: string, required: false, pattern: ["^[0-9]*$", "Только цифры, например 98765432"] }
+          - { name: metrika_webvisor, label: "Вебвизор (запись того, как посетители листают и кликают)", widget: boolean, required: false, default: false }
+          - { name: cookie_text, label: "Текст плашки про cookies (ссылка на политику добавится сама)", widget: string, required: false }
